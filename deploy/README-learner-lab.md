@@ -1,5 +1,9 @@
 # 골목마켓 배포 — AWS Academy Learner Lab 기준
 
+> **2026-12-01 운영을 AWS Lightsail 서울로 옮겼다. 이 문서는 기록으로만 남긴다.**
+> **Learner Lab 세션을 다시 켜지 않는다** — 켜면 그 서버의 `duckdns-update.timer` 가 도메인을 랩 IP 로 되가져가 운영 주소가 끊긴다.
+> 현재 절차는 [README.md](README.md) 를 본다.
+
 **이 문서는 "배포 연습과 면접 시연"용이다. 24시간 살아 있는 주소를 만드는 방법이 아니다.**
 *2026-09-18 이 순서대로 실제 배포에 성공했다(Ubuntu 24.04 · t3.small · us-east-1).*
 상시 운영은 [README.md](README.md)(Oracle Cloud 상시 무료)를 따른다. 실행 방법 자체는 두 문서가 같다.

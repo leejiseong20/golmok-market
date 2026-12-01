@@ -4,14 +4,13 @@
 
 - **프론트엔드 저장소:** [golmok-market-frontend](https://github.com/leejiseong20/golmok-market-frontend) (React 18 + Vite)
 - **데모:** https://golmok-market-frontend.vercel.app — 데모 계정 `demo4@golmok.test` / `Golmok123!`
-  > 백엔드는 AWS Academy Learner Lab 에서 돌아갑니다. **랩 세션이 꺼져 있으면 사이트 위쪽에 "데모 서버가 지금 꺼져 있어요" 안내가 뜹니다** — 아래 [화면](#화면) 캡처로 보실 수 있고, 보실 시간을 알려 주시면 켜 두겠습니다.
 
 | | |
 |---|---|
 | 언어·프레임워크 | Java 21, Spring Boot 4.1.1, Spring Security, JPA(Hibernate 7.4) |
 | 저장소 | MySQL 8(운영), H2(테스트) · `ddl-auto: validate` |
 | 실시간 | STOMP over WebSocket |
-| 배포 | GitHub Actions → GHCR 이미지(x86·ARM) → 서버 한 대에 Docker Compose(MySQL · 앱 · Caddy) |
+| 배포 | GitHub Actions → GHCR 이미지(x86·ARM) → AWS Lightsail 서울 서버 한 대에 Docker Compose(MySQL · 앱 · Caddy HTTPS) · 프론트는 Vercel · [배포 안내](deploy/README.md) |
 | 테스트 | **571개** (서비스 · API · 동시성 · 실시간 · 암호화 대조) |
 
 ---
