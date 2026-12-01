@@ -24,6 +24,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * 잠긴 동안에는 비밀번호가 맞아도 막는다. 맞는 비밀번호를 통과시키면 잠금이 대입 공격을 늦추지 못한다.
  *
+ * 이메일을 null 로 넘기면 이메일 기준은 건너뛰고 IP 기준만 센다. 비밀번호가 공개된 데모 계정용이다(AuthService 참고):
+ * 이메일 잠금이 지켜 줄 비밀이 없고, 틀린 비밀번호 5번으로 모든 방문자의 데모 로그인을 10분 막을 수 있다.
+ *
  * 저장소는 메모리다. 서버가 한 대이고(브로커·캐시도 메모리다) 의존성을 늘리지 않으려는 선택이다.
  * 서버를 늘리면 서버마다 따로 세므로 한도가 서버 수만큼 늘어난다 — 그때는 Redis 같은 공용 저장소로 옮겨야 한다.
  * 재시작하면 기록이 사라지지만, 공격자가 재시작 시점을 고를 수 없어 실질적인 우회가 되지 않는다.
@@ -64,7 +67,7 @@ public class LoginAttemptGuard {
     /** 로그인 처리 전에 부른다. 잠겨 있으면 429 로 막는다. */
     public void check(String email, String clientIp) {
         Instant now = clock.instant();
-        if (locked(emailKey(email), EMAIL_LIMIT, now) || locked(ipKey(clientIp), IP_LIMIT, now)) {
+        if ((email != null && locked(emailKey(email), EMAIL_LIMIT, now)) || locked(ipKey(clientIp), IP_LIMIT, now)) {
             throw new BusinessException(ErrorCode.TOO_MANY_LOGIN_ATTEMPTS);
         }
     }
@@ -72,13 +75,17 @@ public class LoginAttemptGuard {
     /** 비밀번호가 틀렸을 때 부른다. */
     public void recordFailure(String email, String clientIp) {
         Instant now = clock.instant();
-        record(emailKey(email), now);
+        if (email != null) {
+            record(emailKey(email), now);
+        }
         record(ipKey(clientIp), now);
     }
 
     /** 로그인에 성공하면 그 이메일의 기록을 지운다. IP 기록은 남긴다 — 한 번 성공했다고 그 IP 의 다른 시도까지 풀어 줄 이유가 없다. */
     public void recordSuccess(String email) {
-        attempts.remove(emailKey(email));
+        if (email != null) {
+            attempts.remove(emailKey(email));
+        }
     }
 
     /**
@@ -118,7 +125,7 @@ public class LoginAttemptGuard {
     }
 
     private static String emailKey(String email) {
-        return "email:" + (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
+        return "email:" + email.trim().toLowerCase(Locale.ROOT);
     }
 
     private static String ipKey(String clientIp) {

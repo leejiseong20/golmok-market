@@ -72,6 +72,21 @@ class LoginAttemptGuardTest {
     }
 
     @Test
+    void 이메일을_빼고_넘기면_IP_기준만_센다() {
+        // 데모 계정 로그인이 이렇게 부른다(AuthService). 이메일로는 잠기지 않고 IP 로는 잠긴다.
+        for (int i = 0; i < LoginAttemptGuard.IP_LIMIT - 1; i++) {
+            guard.recordFailure(null, IP);
+        }
+        assertThatCode(() -> guard.check(null, IP)).doesNotThrowAnyException();
+        assertThatCode(() -> guard.check(EMAIL, IP)).doesNotThrowAnyException();
+
+        guard.recordFailure(null, IP);
+        assertBlocked(null, IP);
+        assertThatCode(() -> guard.check(null, "198.51.100.9")).doesNotThrowAnyException();
+        guard.recordSuccess(null);
+    }
+
+    @Test
     void 시간이_지나면_풀린다() {
         fail(LoginAttemptGuard.EMAIL_LIMIT);
         assertBlocked(EMAIL, IP);

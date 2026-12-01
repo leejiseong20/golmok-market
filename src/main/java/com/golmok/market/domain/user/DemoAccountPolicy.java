@@ -29,6 +29,9 @@ import java.util.stream.Collectors;
  * 처음에 인증까지 막았더니 동네가 없는 데모 계정으로는 상품을 올릴 수 없었다(면접관이 실제로 막혔다).
  * 추가는 대표를 바꾸지 않고(첫 동네만 대표가 된다) 최대 2개라 다음 방문자를 방해하지 않는다.
  *
+ * 로그인 실패 잠금도 데모 계정은 이메일 기준으로 세지 않는다(AuthService.login). 공개된 비밀번호라 지킬 것이 없고,
+ * 세면 틀린 비밀번호 5번으로 모든 방문자의 데모 로그인을 10분 막을 수 있다. IP 기준 잠금은 그대로 둔다.
+ *
  * 도메인(@golmok.test) 전체가 아니라 **이메일 목록**으로 판단한다. 같은 도메인을 실제 서버 확인용 임시 계정
  * (pwcheck-·withdraw-·thumb- 등)도 쓰는데, 그 계정들은 탈퇴·비밀번호 변경을 확인하는 게 목적이다.
  */
@@ -48,7 +51,12 @@ public class DemoAccountPolicy {
     }
 
     public boolean isDemo(User user) {
-        return user.getEmail() != null && demoEmails.contains(user.getEmail().toLowerCase(Locale.ROOT));
+        return isDemoEmail(user.getEmail());
+    }
+
+    /** 로그인처럼 회원을 찾기 전에 판단해야 할 때 쓴다. 대소문자·앞뒤 공백은 무시한다. */
+    public boolean isDemoEmail(String email) {
+        return email != null && demoEmails.contains(email.trim().toLowerCase(Locale.ROOT));
     }
 
     /** 데모 계정이면 403 DEMO_ACCOUNT_LOCKED. */

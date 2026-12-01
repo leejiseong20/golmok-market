@@ -145,6 +145,45 @@ class DemoAccountApiTest {
                 .andExpect(status().isOk());
     }
 
+    private ResultActions login(String email, String password, String ip) throws Exception {
+        return mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .header("X-Forwarded-For", ip)
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"));
+    }
+
+    @Test
+    void 틀린_비밀번호로_거듭_로그인해도_데모_계정은_이메일_기준으로_잠기지_않는다() throws Exception {
+        // 비밀번호가 공개된 계정이라 이메일 잠금이 지킬 것이 없다. 세면 누구든 5번 틀려 모든 방문자의 데모 로그인을 막는다.
+        for (int i = 0; i < LoginAttemptGuard.EMAIL_LIMIT + 1; i++) {
+            login(DEMO_EMAIL, "Wrong999!", "203.0.113.10").andExpect(status().isUnauthorized());
+        }
+        // 다른 곳(면접관)에서도, 틀렸던 곳에서도 맞는 비밀번호로 들어갈 수 있다.
+        login(DEMO_EMAIL, PASSWORD, "198.51.100.20").andExpect(status().isOk());
+        login(DEMO_EMAIL, PASSWORD, "203.0.113.10").andExpect(status().isOk());
+    }
+
+    @Test
+    void 데모_계정이어도_같은_IP_의_반복_실패는_막는다() throws Exception {
+        // 이메일 기준만 뺐다. 한 곳에서 계속 두드리는 것은 IP 기준이 그대로 막는다.
+        for (int i = 0; i < LoginAttemptGuard.IP_LIMIT; i++) {
+            login(DEMO_EMAIL, "Wrong999!", "203.0.113.30").andExpect(status().isUnauthorized());
+        }
+        login(DEMO_EMAIL, PASSWORD, "203.0.113.30").andExpect(status().isTooManyRequests());
+        // 그 IP 만 막혔다. 다른 방문자는 그대로 들어온다.
+        login(DEMO_EMAIL, PASSWORD, "198.51.100.40").andExpect(status().isOk());
+    }
+
+    @Test
+    void 데모_목록에_없는_계정은_여전히_이메일_기준으로_잠긴다() throws Exception {
+        userRepository.save(User.builder().email("pwcheck-lock@golmok.test")
+                .password(passwordEncoder.encode(PASSWORD)).nickname("확인용").build());
+        for (int i = 0; i < LoginAttemptGuard.EMAIL_LIMIT; i++) {
+            login("pwcheck-lock@golmok.test", "Wrong999!", "203.0.113.50").andExpect(status().isUnauthorized());
+        }
+        // 다른 IP 에서 맞는 비밀번호를 보내도 그 이메일은 잠겨 있다.
+        login("pwcheck-lock@golmok.test", PASSWORD, "198.51.100.60").andExpect(status().isTooManyRequests());
+    }
+
     @Test
     void 데모_계정은_탈퇴할_수_없다() throws Exception {
         expectLocked(mockMvc.perform(asDemo(delete("/api/users/me")).content("{\"password\":\"" + PASSWORD + "\"}")));
