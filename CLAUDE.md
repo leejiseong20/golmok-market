@@ -131,6 +131,7 @@
 - [운영 반영] 2026-12-01 `f51e8fc`. Claude 가 SSH 로 `git pull` → `backup.sh`(테이블 19 · 사진 2) → 마이그레이션(칸 추가, 기존 5행 NULL) → `docker compose pull app && up -d app` 순으로 배포했다. 이미지 생성 03:21Z 가 해당 커밋 CI(03:19Z 시작) 뒤라 새 이미지이고, 기동 12.4초로 `validate` 통과, 로그 ERROR 0. **밖에서(Vercel 경유) 확인용 계정으로 실제 흐름 확인**: 현재 틀림 400 PASSWORD_MISMATCH · 같은 비밀번호 400 SAME_PASSWORD · 규칙 위반 400 INVALID_INPUT · 변경 204 → 두 기기 access 모두 401 INVALID_TOKEN · refresh 재발급 401 INVALID_REFRESH_TOKEN · 옛 비밀번호 로그인 401 · 새 비밀번호 로그인 200 · 새 토큰 정상. 확인용 계정(`pwcheck-*@golmok.test`)은 끝난 뒤 탈퇴시켜 익명화된 행만 남았다.
 - [완료] 2026-12-01 데모 계정 보호(`DemoAccountPolicy`, ErrorCode `DEMO_ACCOUNT_LOCKED` 403, `MyProfileResponse.demo`). 계기: 비밀번호 변경이 생기자 README 의 공개 데모 계정으로 **누구나 비밀번호를 바꿔 다음 방문자(면접관)를 모두 막을 수 있게** 됐다. 막는 것: 비밀번호 변경 · 탈퇴 · 프로필 수정 · 동네 인증/삭제/대표 변경. 스키마 변경 없음. API-SPEC 2장 "데모 계정 제한".
 - [검증] 2026-12-01 `DemoAccountApiTest` 7개 추가. **Claude(클라우드 작업 공간)는 Maven 저장소에 접근하지 못해 로컬 빌드를 못 했고, GitHub Actions 의 테스트로 확인했다.** 보호 장치를 빼서 실패하는지 확인하는 단계는 이번에 하지 않았다.
+- [운영 반영] 2026-12-01 `4fd4f95`(첫 커밋 `9416b25` 는 테스트 위치 때문에 CI 컴파일 실패, `4fd4f95` 가 고침). 스키마 변경이 없어 Claude 가 SSH 로 `git pull --ff-only` → `docker compose pull app && up -d app` 했다. 이미지 생성 03:51Z 가 해당 커밋 CI 와 같은 시각이고 기동 12.5초. 데모 이메일 목록은 코드 기본값(`app.demo.emails`)이라 `.env` 는 바꾸지 않았다. **밖에서(Vercel 경유) demo4 로 확인**: 로그인 200 · `/api/users/me` 의 `demo: true` · 비밀번호 변경 403 `DEMO_ACCOUNT_LOCKED` · 그 뒤 다시 로그인 200 · 기존 토큰도 200(비밀번호가 바뀌지 않았고 로그아웃되지 않음). 배포 뒤 로그의 예외 줄은 이 확인 요청의 INFO 1건뿐. **탈퇴·프로필·동네 변경 차단은 운영에서 따로 확인하지 않았다.**
 - [다음] 미정.
 
 ## 알려진 과제
