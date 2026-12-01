@@ -1,0 +1,58 @@
+package com.golmok.market.domain.user;
+
+import com.golmok.market.global.error.BusinessException;
+import com.golmok.market.global.error.ErrorCode;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * README 에 비밀번호가 공개된 데모 계정을 지킨다.
+ *
+ * 데모 계정은 면접관·방문자가 함께 쓰는 계정이다. 한 사람이 비밀번호를 바꾸거나 탈퇴시키면
+ * 그 뒤로 오는 모든 사람이 로그인하지 못하고, 서버에 들어가 다시 넣기 전까지 되돌릴 수 없다.
+ * 그래서 "계정 자체"를 바꾸는 동작만 막는다:
+ *
+ * <pre>
+ * 막는 것    비밀번호 변경 · 회원 탈퇴 · 프로필(닉네임·사진) 수정 · 동네 인증·삭제·대표 변경
+ * 두는 것    상품 등록·수정·삭제, 찜, 채팅, 직거래, 후기, 신고·차단 — 서비스를 써 보는 데 필요하고,
+ *           망가져도 다른 사람의 로그인을 막지 않으며 데모 데이터를 다시 넣으면 돌아온다.
+ * </pre>
+ *
+ * 프로필을 막는 이유: 닉네임은 그 계정의 상품·채팅 상대로 모두에게 보인다. 누군가 불쾌한 닉네임으로 바꾸면
+ * 다음 방문자가 그대로 본다. 동네를 막는 이유: 대표 동네를 옮기거나 지우면 데모 계정으로 로그인한 홈이
+ * 상품 없는 동네가 된다.
+ *
+ * 도메인(@golmok.test) 전체가 아니라 **이메일 목록**으로 판단한다. 같은 도메인을 실제 서버 확인용 임시 계정
+ * (pwcheck-·withdraw-·thumb- 등)도 쓰는데, 그 계정들은 탈퇴·비밀번호 변경을 확인하는 게 목적이다.
+ */
+@Component
+public class DemoAccountPolicy {
+
+    private final Set<String> demoEmails;
+
+    public DemoAccountPolicy(
+            @Value("${app.demo.emails:demo1@golmok.test,demo2@golmok.test,demo3@golmok.test,demo4@golmok.test}")
+            List<String> demoEmails) {
+        this.demoEmails = demoEmails.stream()
+                .map(String::trim)
+                .filter(email -> !email.isEmpty())
+                .map(email -> email.toLowerCase(Locale.ROOT))
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    public boolean isDemo(User user) {
+        return user.getEmail() != null && demoEmails.contains(user.getEmail().toLowerCase(Locale.ROOT));
+    }
+
+    /** 데모 계정이면 403 DEMO_ACCOUNT_LOCKED. */
+    public void requireNotDemo(User user) {
+        if (isDemo(user)) {
+            throw new BusinessException(ErrorCode.DEMO_ACCOUNT_LOCKED);
+        }
+    }
+}

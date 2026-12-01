@@ -46,6 +46,7 @@ public class PasswordChangeService {
     private final LoginAttemptGuard loginAttemptGuard;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
+    private final DemoAccountPolicy demoAccountPolicy;
 
     @Transactional
     public void change(AuthUser viewer, String currentPassword, String newPassword, String clientIp) {
@@ -57,6 +58,9 @@ public class PasswordChangeService {
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new BusinessException(ErrorCode.USER_NOT_ACTIVE);
         }
+        // 공개 데모 계정의 비밀번호가 바뀌면 다음 방문자가 모두 로그인하지 못한다(DemoAccountPolicy).
+        // 실패 기록보다 먼저 막아, 데모 계정으로 틀린 비밀번호를 보내 로그인을 잠그는 것도 할 수 없게 한다.
+        demoAccountPolicy.requireNotDemo(user);
 
         loginAttemptGuard.check(user.getEmail(), clientIp);
         if (!passwordEncoder.matches(currentPassword, user.getPassword())) {

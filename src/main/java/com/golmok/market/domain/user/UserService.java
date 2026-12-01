@@ -29,6 +29,7 @@ public class UserService {
     private final ReviewRepository reviewRepository;
     private final BlockRepository blockRepository;
     private final ImageUrlValidator imageUrlValidator;
+    private final DemoAccountPolicy demoAccountPolicy;
 
     /** 탈퇴한 회원의 공개 프로필은 없는 사용자로 본다(익명화된 행만 남아 있다). */
     public UserProfileResponse findProfile(long id, AuthUser viewer) {
@@ -48,7 +49,8 @@ public class UserService {
     public MyProfileResponse findMe(AuthUser viewer) {
         return userRepository.findById(viewer.id())
                 .filter(user -> !user.isWithdrawn())
-                .map(user -> MyProfileResponse.from(user, userRegionService.findMyRegions(user.getId())))
+                .map(user -> MyProfileResponse.from(user, userRegionService.findMyRegions(user.getId()),
+                        demoAccountPolicy.isDemo(user)))
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
     }
 
@@ -67,6 +69,8 @@ public class UserService {
                 // 탈퇴 후 남은 토큰으로 익명화된 닉네임·사진을 되돌리지 못하게 한다.
                 .filter(found -> !found.isWithdrawn())
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        // 공개 데모 계정의 닉네임은 다음 방문자에게 그대로 보인다(DemoAccountPolicy).
+        demoAccountPolicy.requireNotDemo(user);
         if (request.profileImageUrl() != null) {
             imageUrlValidator.validate(List.of(request.profileImageUrl()));
         }
@@ -75,7 +79,7 @@ public class UserService {
             throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
         }
         if (!nicknameChanged && Objects.equals(request.profileImageUrl(), user.getProfileImageUrl())) {
-            return MyProfileResponse.from(user, userRegionService.findMyRegions(user.getId()));
+            return MyProfileResponse.from(user, userRegionService.findMyRegions(user.getId()), false);
         }
         user.updateProfile(request.nickname(), request.profileImageUrl());
         try {
@@ -83,6 +87,6 @@ public class UserService {
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
         }
-        return MyProfileResponse.from(user, userRegionService.findMyRegions(user.getId()));
+        return MyProfileResponse.from(user, userRegionService.findMyRegions(user.getId()), false);
     }
 }

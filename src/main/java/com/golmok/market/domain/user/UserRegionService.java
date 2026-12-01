@@ -22,6 +22,8 @@ import java.util.List;
  *   (user_id, region_id) UNIQUE 가 중복 행을 최종적으로 막는다.
  * - 첫 동네는 자동으로 대표가 된다. 대표 없는 상태를 허용하면 화면이 매번 그 경우를 처리해야 한다.
  * - 대표를 삭제하면 남은 동네가 대표로 승격된다.
+ * - 공개 데모 계정은 인증·삭제·대표 변경을 모두 막는다(DemoAccountPolicy). 대표 동네가 바뀌면
+ *   데모 계정으로 로그인한 다음 방문자의 홈이 상품 없는 동네가 된다.
  */
 @Service
 @RequiredArgsConstructor
@@ -33,6 +35,7 @@ public class UserRegionService {
     private final UserRegionRepository userRegionRepository;
     private final UserRepository userRepository;
     private final RegionService regionService;
+    private final DemoAccountPolicy demoAccountPolicy;
 
     public List<MyRegionResponse> findMyRegions(long userId) {
         return userRegionRepository.findAllWithRegion(userId).stream()
@@ -43,6 +46,7 @@ public class UserRegionService {
     /** @return 갱신된 내 동네 전체. 화면이 한 번의 호출로 목록을 새로 그릴 수 있게 한다. */
     @Transactional
     public List<MyRegionResponse> verify(AuthUser viewer, double lat, double lng) {
+        requireNotDemo(viewer);
         Region nearest = regionService.findNearest(lat, lng);
 
         var alreadyVerified = userRegionRepository.findByUserIdAndRegionId(viewer.id(), nearest.getId());
@@ -67,6 +71,7 @@ public class UserRegionService {
 
     @Transactional
     public List<MyRegionResponse> delete(AuthUser viewer, long regionId) {
+        requireNotDemo(viewer);
         UserRegion target = userRegionRepository.findByUserIdAndRegionId(viewer.id(), regionId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_REGION_NOT_FOUND));
         boolean wasPrimary = target.isPrimary();
@@ -84,6 +89,7 @@ public class UserRegionService {
 
     @Transactional
     public List<MyRegionResponse> markPrimary(AuthUser viewer, long regionId) {
+        requireNotDemo(viewer);
         List<UserRegion> myRegions = userRegionRepository.findAllWithRegion(viewer.id());
         UserRegion target = myRegions.stream()
                 .filter(userRegion -> userRegion.getRegion().getId().equals(regionId))
@@ -92,5 +98,13 @@ public class UserRegionService {
 
         myRegions.forEach(userRegion -> userRegion.markPrimary(userRegion == target));
         return findMyRegions(viewer.id());
+    }
+
+    /**
+     * 동네 API 는 회원 행을 읽지 않고(getReferenceById) 동작해, 데모 여부를 보려고 한 번 읽는다.
+     * 없는 회원이면 여기서는 넘기고 원래 흐름(외래키·조회)에 맡긴다 — 이 검사는 데모 보호만 맡는다.
+     */
+    private void requireNotDemo(AuthUser viewer) {
+        userRepository.findById(viewer.id()).ifPresent(demoAccountPolicy::requireNotDemo);
     }
 }

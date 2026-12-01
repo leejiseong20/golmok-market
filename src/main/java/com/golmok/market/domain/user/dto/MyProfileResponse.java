@@ -14,13 +14,15 @@ import java.util.List;
  *
  * @param admin 관리자인가. 설정 화면의 "관리자" 진입만 가리려는 용도라 **권한 이름 대신 true/false 만** 준다.
  *              화면 숨김은 보조 수단이고, 실제 차단은 서버가 `/api/admin/**` 에서 한다.
+ * @param demo  공개된 데모 계정인가. 화면이 비밀번호 변경·탈퇴·프로필·동네 버튼을 미리 막고 이유를 보여 주려는 용도다.
+ *              실제 차단은 서버가 한다(DemoAccountPolicy).
  */
 public record MyProfileResponse(
         Long id, String nickname, String profileImageUrl, BigDecimal mannerTemp,
-        List<MyRegionResponse> regions, boolean admin) {
+        List<MyRegionResponse> regions, boolean admin, boolean demo) {
 
-    public static MyProfileResponse from(User user, List<MyRegionResponse> regions) {
+    public static MyProfileResponse from(User user, List<MyRegionResponse> regions, boolean demo) {
         return new MyProfileResponse(user.getId(), user.getNickname(), user.getProfileImageUrl(),
-                user.getMannerTemp(), regions, user.getRole() == UserRole.ADMIN);
+                user.getMannerTemp(), regions, user.getRole() == UserRole.ADMIN, demo);
     }
 }

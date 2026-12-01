@@ -55,6 +55,7 @@ public class WithdrawalService {
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
+    private final DemoAccountPolicy demoAccountPolicy;
 
     @Transactional
     public void withdraw(AuthUser viewer, String password) {
@@ -63,6 +64,8 @@ public class WithdrawalService {
                 // 이미 탈퇴했으면(남은 access token 으로 다시 요청) 없는 사용자로 본다.
                 .filter(found -> !found.isWithdrawn())
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        // 공개 데모 계정이 탈퇴되면 데모가 통째로 사라진다(DemoAccountPolicy). 비밀번호 확인보다 먼저 막는다.
+        demoAccountPolicy.requireNotDemo(user);
         if (!passwordEncoder.matches(password, user.getPassword())) {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
         }
