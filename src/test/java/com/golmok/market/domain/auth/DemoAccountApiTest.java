@@ -1,8 +1,11 @@
-package com.golmok.market.domain.user;
+package com.golmok.market.domain.auth;
 
-import com.golmok.market.domain.auth.LoginAttemptGuard;
 import com.golmok.market.domain.region.Region;
 import com.golmok.market.domain.region.RegionRepository;
+import com.golmok.market.domain.user.User;
+import com.golmok.market.domain.user.UserRegion;
+import com.golmok.market.domain.user.UserRegionRepository;
+import com.golmok.market.domain.user.UserRepository;
 import com.golmok.market.global.security.JwtTokenProvider;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
@@ -30,6 +33,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
+ * auth 패키지에 두는 이유: 로그인 실패 기록을 비우는 LoginAttemptGuard.reset() 이 패키지 전용이다
+ * (PasswordChangeApiTest 와 같다).
+ *
  * README 에 비밀번호가 공개된 데모 계정은 계정 자체를 바꾸는 동작을 할 수 없다(DemoAccountPolicy).
  * 다음 방문자가 로그인하지 못하거나 이상한 화면을 보게 되는 것을 막는다.
  */
