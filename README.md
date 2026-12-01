@@ -3,6 +3,7 @@
 **동네 기반 중고거래 서비스입니다. Spring Boot 백엔드와 React 프론트를 Claude Code 와 함께 혼자 만들어 AWS 에서 상시 운영하고 있습니다.**
 
 - **데모:** https://golmok-market-frontend.vercel.app — 데모 계정 `demo4@golmok.test` / `Golmok123!`
+  (여럿이 함께 쓰는 계정이라 비밀번호·탈퇴·프로필·내 동네 변경은 막아 두었습니다. 직접 가입하면 모두 써 볼 수 있습니다.)
 - **프론트엔드 저장소:** [golmok-market-frontend](https://github.com/leejiseong20/golmok-market-frontend) (React 18 + Vite)
 
 **핵심 기술**
@@ -18,7 +19,7 @@
 | 저장소 | MySQL 8(운영), H2(테스트) · `ddl-auto: validate` |
 | 실시간 | STOMP over WebSocket, Web Push(VAPID) |
 | 배포 | GitHub Actions → GHCR 이미지(x86·ARM) → AWS Lightsail 서울 서버 한 대에 Docker Compose(MySQL · 앱 · Caddy HTTPS) · 프론트는 Vercel · [배포 안내](deploy/README.md) |
-| 테스트 | 백엔드 **578개**(서비스 · API · 동시성 · 실시간 · 암호화 대조) · 프론트 단위 **145개** · E2E **58개**(모킹) + **4개**(실제 서버) |
+| 테스트 | 백엔드 **585개**(서비스 · API · 동시성 · 실시간 · 암호화 대조) · 프론트 단위 **145개** · E2E **62개**(모킹) + **4개**(실제 서버) |
 
 ---
 
@@ -142,7 +143,7 @@ API 명세는 [`API-SPEC.md`](API-SPEC.md), 스키마는 [`golmok_schema_v2.sql`
 - H2 로 끝내지 않고 **실제 MySQL·실제 브라우저**로 확인합니다. 상품 쓰기와 후기 흐름은 Playwright 로 실제 서버에 붙여 돌립니다. 배포한 기능은 운영 서버에서 확인용 계정으로 다시 확인합니다.
 
 ```bash
-./gradlew test    # 578개, H2 라 DB 없이 돈다
+./gradlew test    # 585개, H2 라 DB 없이 돈다
 ./gradlew bootRun # 로컬 MySQL 필요 (DB_PASSWORD · JWT_SECRET 환경변수)
 ```
 
