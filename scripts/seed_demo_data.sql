@@ -40,6 +40,18 @@ SELECT @seller_yeoksam, @seller_seogyo, @seller_seongsu, @buyer,
        @region_yeoksam, @region_seogyo, @region_seongsu;
 
 -- ============================================================
+-- 데모 계정의 동네 인증
+--   상품 등록·수정은 인증한 동네에서만 된다. 데모 계정은 동네 삭제·대표 변경이 막혀 있어
+--   (DemoAccountPolicy) 처음부터 각자 판매하는 동네를 대표로 넣어 둔다. demo4 는 역삼동.
+--   INSERT IGNORE: (user_id, region_id) UNIQUE 라 다시 실행해도 중복되지 않는다.
+-- ============================================================
+INSERT IGNORE INTO user_regions (user_id, region_id, is_primary, verify_count, verified_at) VALUES
+  (@seller_yeoksam, @region_yeoksam, TRUE, 1, NOW()),
+  (@seller_seogyo,  @region_seogyo,  TRUE, 1, NOW()),
+  (@seller_seongsu, @region_seongsu, TRUE, 1, NOW()),
+  (@buyer,          @region_yeoksam, TRUE, 1, NOW());
+
+-- ============================================================
 -- 상품
 --   bumped_at 을 어긋나게 둬서 최신순 정렬과 커서 페이징을 눈으로 확인할 수 있게 한다.
 --   price 에 0(나눔)과 고가를 섞어 낮은가격순 정렬도 확인한다.

@@ -163,16 +163,39 @@ class DemoAccountApiTest {
     }
 
     @Test
-    void 데모_계정은_동네를_인증하거나_지우거나_대표를_바꿀_수_없다() throws Exception {
+    void 데모_계정은_동네를_지우거나_대표를_바꿀_수_없다() throws Exception {
         List<Long> before = demoRegionIds();
 
-        expectLocked(mockMvc.perform(asDemo(post("/api/users/me/regions")).content(YEOKSAM)));
         expectLocked(mockMvc.perform(asDemo(delete("/api/users/me/regions/" + yeoksam.getId()))));
         expectLocked(mockMvc.perform(asDemo(patch("/api/users/me/regions/" + seogyo.getId() + "/primary"))));
 
         assertThat(demoRegionIds()).isEqualTo(before);
         assertThat(userRegionRepository.findAllWithRegion(demo.getId()).getFirst().getRegion().getId())
                 .as("대표 동네가 그대로 역삼동이다").isEqualTo(yeoksam.getId());
+    }
+
+    @Test
+    void 동네가_없는_데모_계정도_동네를_인증해_상품을_올릴_수_있다() throws Exception {
+        // 처음에 인증까지 막았더니, 동네가 없는 데모 계정으로는 상품 등록 창에서 막혔다.
+        User fresh = userRepository.save(User.builder().email("demo1@golmok.test")
+                .password(passwordEncoder.encode(PASSWORD)).nickname("데모하나").build());
+        String token = tokenProvider.createAccessToken(fresh.getId(), fresh.getRole());
+
+        mockMvc.perform(post("/api/users/me/regions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(YEOKSAM))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(yeoksam.getId()))
+                .andExpect(jsonPath("$[0].isPrimary").value(true));
+    }
+
+    @Test
+    void 이미_동네가_있는_데모_계정이_다시_인증해도_대표는_그대로다() throws Exception {
+        mockMvc.perform(asDemo(post("/api/users/me/regions")).content("{\"lat\": 37.5520, \"lng\": 126.9180}"))
+                .andExpect(status().isOk());
+
+        assertThat(userRegionRepository.findAllWithRegion(demo.getId()).getFirst().getRegion().getId())
+                .as("서교동을 다시 인증해도 대표는 역삼동").isEqualTo(yeoksam.getId());
     }
 
     // ---------- 막지 않는 것 ----------
