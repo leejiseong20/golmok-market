@@ -6,12 +6,15 @@ import com.golmok.market.domain.trade.TradeService;
 import com.golmok.market.domain.trade.dto.PurchaseResponse;
 import com.golmok.market.domain.user.dto.MyProfileResponse;
 import com.golmok.market.domain.user.dto.MyRegionResponse;
+import com.golmok.market.domain.user.dto.PasswordChangeRequest;
 import com.golmok.market.domain.user.dto.ProfileUpdateRequest;
 import com.golmok.market.domain.user.dto.RegionVerifyRequest;
 import com.golmok.market.domain.user.dto.UserProfileResponse;
 import com.golmok.market.domain.user.dto.WithdrawRequest;
 import com.golmok.market.global.pagination.CursorResponse;
 import com.golmok.market.global.security.AuthUser;
+import com.golmok.market.global.web.ClientIp;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +42,7 @@ public class UserController {
     private final TradeService tradeService;
     private final UserRegionService userRegionService;
     private final WithdrawalService withdrawalService;
+    private final PasswordChangeService passwordChangeService;
 
     @GetMapping("/{id}")
     public UserProfileResponse findProfile(@PathVariable @Positive(message = "사용자 ID는 양수여야 합니다.") long id,
@@ -63,6 +67,18 @@ public class UserController {
     @DeleteMapping("/me")
     public ResponseEntity<Void> withdraw(@AuthenticationPrincipal AuthUser viewer, @Valid @RequestBody WithdrawRequest request) {
         withdrawalService.withdraw(viewer, request.password());
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * 비밀번호 변경. 성공하면 204 이고, 이 기기를 포함한 모든 기기의 로그인이 풀린다(PasswordChangeService).
+     * 현재 비밀번호 확인은 로그인과 같은 실패 횟수 제한을 쓴다 — 그래서 클라이언트 주소를 함께 넘긴다.
+     */
+    @PatchMapping("/me/password")
+    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal AuthUser viewer,
+                                               @Valid @RequestBody PasswordChangeRequest request,
+                                               HttpServletRequest servletRequest) {
+        passwordChangeService.change(viewer, request.currentPassword(), request.newPassword(), ClientIp.of(servletRequest));
         return ResponseEntity.noContent().build();
     }
 

@@ -27,6 +27,7 @@ import java.util.Set;
  * - 토큰 만료/위조  → 공개 경로라도 즉시 401(EXPIRED_TOKEN / INVALID_TOKEN).
  *   클라이언트가 자격증명을 보냈는데 틀렸다면 조용히 익명 처리하지 않고 알려준다.
  *   조용히 넘기면 상품 목록의 isLiked 가 이유 없이 false 로 보이고, 프론트는 재발급할 기회를 놓친다.
+ * - 비밀번호를 바꾸기 전에 발급된 토큰 → 401(INVALID_TOKEN). 바꾸면 모든 기기에서 다시 로그인해야 한다.
  * - 토큰 정상인데 정지·탈퇴한 회원 → 403(USER_NOT_ACTIVE). 공개 경로도 같다(토큰을 보냈으니 그 계정으로 쓰려는 것이다).
  *   토큰은 만료(최대 30분)까지 유효하므로, 상태는 토큰이 아니라 DB 기준으로 본다(UserAccessCache, 회원당 60초 기억).
  * - 토큰 정상       → 인증 설정 후 통과. 권한도 토큰이 아니라 DB 기준이다(관리자에서 내리면 바로 반영).
@@ -76,17 +77,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        AuthUser authUser;
+        JwtTokenProvider.AccessToken token;
         try {
-            authUser = tokenProvider.parseAccessToken(header.substring(BEARER_PREFIX.length()).trim());
+            token = tokenProvider.parse(header.substring(BEARER_PREFIX.length()).trim());
         } catch (BusinessException e) {
             errorWriter.write(response, e.getErrorCode());
             return;
         }
+        AuthUser authUser = token.authUser();
 
         Optional<UserAccess> access = userAccessCache.get(authUser.id());
         if (access.isEmpty() || !access.get().active()) {
             errorWriter.write(response, ErrorCode.USER_NOT_ACTIVE);
+            return;
+        }
+        // 비밀번호를 바꾸기 전에 발급된 토큰. 프론트는 INVALID_TOKEN 이면 세션을 지운다(다시 로그인).
+        if (!access.get().accepts(token.issuedAt())) {
+            errorWriter.write(response, ErrorCode.INVALID_TOKEN);
             return;
         }
         // 컨트롤러가 받는 권한도 지금 DB 값으로 바꾼다(토큰에 적힌 권한은 발급 시점 값이다).

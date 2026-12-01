@@ -40,8 +40,22 @@ public class UserAccessCache {
     /** 기억하는 회원 수 상한. 넘으면 가장 오래전에 담은 것부터 밀어낸다(LoginAttemptGuard 와 같은 방식). */
     static final int MAX_ENTRIES = 10_000;
 
-    /** 쓸 수 있는 계정인지와 지금 권한. */
-    public record UserAccess(UserRole role, boolean active) {
+    /**
+     * 쓸 수 있는 계정인지, 지금 권한, 그리고 이 시각 이전에 발급된 토큰은 받지 않는다는 기준(비밀번호 변경 시각, 없으면 null).
+     */
+    public record UserAccess(UserRole role, boolean active, Instant tokensValidFrom) {
+
+        public UserAccess(UserRole role, boolean active) {
+            this(role, active, null);
+        }
+
+        /**
+         * 이 토큰을 받아도 되는가. 비밀번호를 바꾸기 전에 발급된 토큰이면 false.
+         * 같은 밀리초는 받는다 — 바꾸는 요청 자체가 BCrypt 로 수십 ms 걸려, 바꾸기 전 토큰이 같은 밀리초일 수는 없다.
+         */
+        public boolean accepts(Instant tokenIssuedAt) {
+            return tokensValidFrom == null || !tokenIssuedAt.isBefore(tokensValidFrom);
+        }
     }
 
     private final Clock clock;
@@ -56,8 +70,11 @@ public class UserAccessCache {
 
     @Autowired
     public UserAccessCache(UserRepository userRepository, Clock clock) {
+        // 비밀번호 변경 시각은 LocalDateTime.now(clock) 으로 저장한다(시간대 없는 DATETIME). 같은 시간대로 되돌린다.
         this(id -> userRepository.findAccess(id)
-                .map(row -> new UserAccess(row.getRole(), row.getStatus() == UserStatus.ACTIVE)), clock);
+                .map(row -> new UserAccess(row.getRole(), row.getStatus() == UserStatus.ACTIVE,
+                        row.getPasswordChangedAt() == null ? null
+                                : row.getPasswordChangedAt().atZone(clock.getZone()).toInstant())), clock);
     }
 
     UserAccessCache(LongFunction<Optional<UserAccess>> loader, Clock clock) {

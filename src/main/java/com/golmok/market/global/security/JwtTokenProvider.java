@@ -27,6 +27,15 @@ import java.util.Date;
 public class JwtTokenProvider {
 
     private static final String ROLE_CLAIM = "role";
+    /**
+     * 발급 시각(밀리초). 표준 iat 는 초 단위라, 비밀번호를 바꾼 그 초 안에 발급된 토큰을 가를 수 없다
+     * (바꾼 직후 다시 로그인한 토큰이 막히거나, 바꾸기 직전 토큰이 살아남는다). 이 값이 없는 옛 토큰은 iat 로 본다.
+     */
+    private static final String ISSUED_MILLIS_CLAIM = "iat_ms";
+
+    /** 서명·만료를 통과한 access token 의 내용. issuedAt 은 비밀번호 변경 전 토큰을 가르는 데 쓴다. */
+    public record AccessToken(AuthUser authUser, Instant issuedAt) {
+    }
 
     private final SecretKey key;
     private final JwtProperties properties;
@@ -49,6 +58,7 @@ public class JwtTokenProvider {
         return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim(ROLE_CLAIM, role.name())
+                .claim(ISSUED_MILLIS_CLAIM, now.toEpochMilli())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(properties.accessTokenValidity())))
                 .signWith(key)
@@ -59,16 +69,26 @@ public class JwtTokenProvider {
      * @throws BusinessException 만료면 EXPIRED_TOKEN, 그 외 서명·형식 오류는 INVALID_TOKEN
      */
     public AuthUser parseAccessToken(String token) {
+        return parse(token).authUser();
+    }
+
+    /**
+     * parseAccessToken 과 같고 발급 시각까지 돌려준다. 인증 필터·채팅 연결 인증이 쓴다.
+     * @throws BusinessException 만료면 EXPIRED_TOKEN, 그 외 서명·형식 오류는 INVALID_TOKEN
+     */
+    public AccessToken parse(String token) {
         try {
             Claims claims = parser.parseSignedClaims(token).getPayload();
             Long userId = Long.valueOf(claims.getSubject());
             UserRole role = UserRole.valueOf(claims.get(ROLE_CLAIM, String.class));
-            return new AuthUser(userId, role);
+            Long issuedMillis = claims.get(ISSUED_MILLIS_CLAIM, Long.class);
+            Instant issuedAt = issuedMillis != null ? Instant.ofEpochMilli(issuedMillis) : claims.getIssuedAt().toInstant();
+            return new AccessToken(new AuthUser(userId, role), issuedAt);
         } catch (ExpiredJwtException e) {
             throw new BusinessException(ErrorCode.EXPIRED_TOKEN);
         } catch (JwtException | IllegalArgumentException | NullPointerException e) {
             // IllegalArgument: 빈 문자열, subject 가 숫자 아님, role 값 이상
-            // NullPointer: subject / role 클레임 누락
+            // NullPointer: subject / role / iat 클레임 누락
             throw new BusinessException(ErrorCode.INVALID_TOKEN);
         }
     }

@@ -50,6 +50,7 @@ CREATE TABLE users (
     role              ENUM('USER','ADMIN') NOT NULL DEFAULT 'USER',
     status            ENUM('ACTIVE','SUSPENDED','WITHDRAWN') NOT NULL DEFAULT 'ACTIVE',
     last_login_at     DATETIME     NULL,
+    password_changed_at DATETIME(3) NULL COMMENT '비밀번호를 바꾼 시각. 이보다 먼저 발급된 access token 은 무효',
     created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     deleted_at        DATETIME     NULL,

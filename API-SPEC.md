@@ -55,7 +55,7 @@
 |---|---|---|
 | `UNAUTHORIZED` | 인증이 필요한 API 에 토큰 없이 요청 | 로그인 화면으로 |
 | `EXPIRED_TOKEN` | access token 만료 | `/api/auth/reissue` 호출 후 원래 요청 재시도 |
-| `INVALID_TOKEN` | 위조·형식 오류 토큰 | 저장된 토큰 삭제 후 로그인 화면으로 |
+| `INVALID_TOKEN` | 위조·형식 오류 토큰 · **비밀번호를 바꾸기 전에 발급된 토큰**(2026-12-01) | 저장된 토큰 삭제 후 로그인 화면으로 |
 | `LOGIN_FAILED` | 이메일 또는 비밀번호 불일치 | 로그인 폼에 에러 표시 |
 | `INVALID_REFRESH_TOKEN` | refresh token 없음·만료·이미 사용됨 | 저장된 토큰 삭제 후 로그인 화면으로 |
 
@@ -279,6 +279,31 @@ id를 함께 넣는 이유: 같은 초에 끌어올린 상품이나 같은 가�
 - ~~이미 발급된 access token 은 만료(최대 30분)까지 통과한다.~~ (2026-09-23 변경) 다른 기기에 남은 access token 도 탈퇴 즉시 모든 요청이 `403 USER_NOT_ACTIVE` 다(공통 규약 참고). 열려 있던 WebSocket 연결은 끊지 않는다.
 - 탈퇴한 회원의 공개 프로필(`GET /api/users/{id}`)·받은 후기(`GET /api/users/{id}/reviews`)는 `404 USER_NOT_FOUND`다.
 - 탈퇴한 회원에게는 알림을 저장하지 않는다. 복구 기능은 없다.
+
+### PATCH `/api/users/me/password` — 비밀번호 변경 (2026-12-01)
+```json
+{ "currentPassword": "Golmok123!", "newPassword": "Changed456@" }
+```
+`204 No Content`. 성공하면 **이 기기를 포함한 모든 기기의 로그인이 풀린다.** 화면은 세션을 지우고 다시 로그인시킨다.
+
+| 처리 | 내용 |
+|---|---|
+| 비밀번호 | 새 비밀번호로 바꾸고 변경 시각을 남긴다(`users.password_changed_at`) |
+| access token | 변경 시각보다 먼저 발급된 토큰은 다음 요청부터 모든 API 가 `401 INVALID_TOKEN`(채팅 연결 CONNECT 도 거절). 회원 상태 캐시를 곧바로 비운다 |
+| refresh token | 그 회원의 것을 모두 지운다(재발급 `401 INVALID_REFRESH_TOKEN`) |
+| 웹 푸시 구독 | 그 회원의 것을 모두 지운다(로그아웃된 다른 기기로 채팅 알림이 계속 가지 않게) |
+
+| 상황 | 응답 |
+|---|---|
+| 현재 비밀번호 불일치 | `400 PASSWORD_MISMATCH` |
+| 새 비밀번호가 지금과 같음 | `400 SAME_PASSWORD` |
+| 새 비밀번호가 규칙 위반(가입과 같은 규칙: 8~64자, 영문·숫자·특수문자 각 1자 이상, 공백·한글 불가) · 값 누락 | `400 INVALID_INPUT`(`errors[].field` 가 `newPassword`/`currentPassword`) |
+| 현재 비밀번호를 연속으로 틀림 | `429 TOO_MANY_LOGIN_ATTEMPTS` — **로그인과 같은 기록으로 센다**(이메일 10분 5회 · IP 20회). 잠긴 동안에는 맞는 비밀번호도, 로그인도 막힌다 |
+| 정지·탈퇴 회원 | `403 USER_NOT_ACTIVE`(인증 필터) |
+| 비로그인 | `401 UNAUTHORIZED` |
+
+- 열려 있던 WebSocket 연결은 끊지 않는다(새 연결만 막는다). 정지·탈퇴와 같은 한계다.
+- 비밀번호 재설정(잊었을 때)은 없다. 메일 발송 수단이 없다.
 
 ### GET `/api/users/{id}` — 다른 사용자 프로필
 ```json

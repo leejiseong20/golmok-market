@@ -58,6 +58,10 @@ public class User extends BaseTimeEntity {
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 
+    /** 비밀번호를 바꾼 시각. 이보다 먼저 발급된 access token 은 무효다(UserAccessCache). 바꾼 적 없으면 null. */
+    @Column(name = "password_changed_at")
+    private LocalDateTime passwordChangedAt;
+
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
@@ -77,8 +81,10 @@ public class User extends BaseTimeEntity {
         this.profileImageUrl = profileImageUrl;
     }
 
-    public void changePassword(String encodedPassword) {
+    /** 비밀번호를 바꾸고, 그 전에 발급된 토큰을 무효로 만들 기준 시각을 남긴다. */
+    public void changePassword(String encodedPassword, LocalDateTime now) {
         this.password = encodedPassword;
+        this.passwordChangedAt = now;
     }
 
     public void recordLogin() {

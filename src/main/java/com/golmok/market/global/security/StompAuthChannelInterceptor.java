@@ -81,16 +81,21 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         if (header == null || !header.startsWith(BEARER_PREFIX)) {
             throw reject(ErrorCode.UNAUTHORIZED);
         }
-        AuthUser parsed;
+        JwtTokenProvider.AccessToken token;
         try {
-            parsed = tokenProvider.parseAccessToken(header.substring(BEARER_PREFIX.length()).trim());
+            token = tokenProvider.parse(header.substring(BEARER_PREFIX.length()).trim());
         } catch (BusinessException e) {
             throw reject(e.getErrorCode());
         }
+        AuthUser parsed = token.authUser();
         // REST 와 같은 규칙: 정지·탈퇴한 회원은 토큰이 살아 있어도 새로 연결하지 못한다(이미 열린 연결은 끊지 않는다).
         UserAccessCache.UserAccess access = userAccessCache.get(parsed.id())
                 .filter(UserAccessCache.UserAccess::active)
                 .orElseThrow(() -> reject(ErrorCode.USER_NOT_ACTIVE));
+        // 비밀번호를 바꾸기 전에 발급된 토큰으로는 새로 연결하지 못한다.
+        if (!access.accepts(token.issuedAt())) {
+            throw reject(ErrorCode.INVALID_TOKEN);
+        }
         return new AuthUser(parsed.id(), access.role());
     }
 
